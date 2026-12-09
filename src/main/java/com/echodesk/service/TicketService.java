@@ -540,9 +540,19 @@ public class TicketService {
         return new ApiException(ErrorCode.TICKET_NOT_FOUND, "记录不存在或不在当前可见范围内");
     }
 
+    /**
+     * 认领抢输。
+     *
+     * assigneeId 必须容忍 null：并发认领时，条件更新影响 0 行说明对方已提交，
+     * 但本事务的快照读仍可能看到更新前的 assignee_id（REPEATABLE READ），
+     * 直接塞进 Map.of 会因不接受 null 抛 NPE，把 409 变成 500。
+     */
     private ApiException alreadyClaimed(TicketEntity ticket) {
-        return new ApiException(ErrorCode.ALREADY_CLAIMED, "该记录已被其他处理人认领",
-                Map.of("current_assignee", ticket.getAssigneeId()));
+        String assignee = ticket == null ? null : ticket.getAssigneeId();
+        Map<String, Object> details = new HashMap<>();
+        details.put("current_assignee", assignee == null ? "" : assignee);
+        details.put("current_assignee_name", nameOf(assignee));
+        return new ApiException(ErrorCode.ALREADY_CLAIMED, "该记录已被其他处理人认领", details);
     }
 
     /** 处理权校验：改写状态、分类、备注、放回，都必须先确认"这条单归我"。 */
