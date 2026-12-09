@@ -104,13 +104,13 @@ curl http://localhost:8000/api/v1/healthz
 
 ```mermaid
 flowchart LR
-    B["浏览器 SPA<br/>index.html + app.js"] -->|"JSON + sid Cookie"| I["AuthInterceptor<br/>校验并滑动续期"]
-    I --> C["Controller<br/>取参 / 包响应"]
-    C --> S["Service<br/>权限 · 状态机 · 事务"]
-    S --> CL["HybridClassifier<br/>规则 → 模型 → 待确认"]
-    S --> M["Mapper<br/>MyBatis 接口"]
-    M --> X["mapper/*.xml<br/>动态 SQL"]
-    X --> DB[("MySQL<br/>3 张表")]
+    B["浏览器 SPA"] -->|JSON + sid Cookie| I["AuthInterceptor"]
+    I --> C["Controller"]
+    C --> S["Service"]
+    S --> CL["HybridClassifier"]
+    S --> M["Mapper"]
+    M --> X["mapper XML"]
+    X --> DB["MySQL 三张表"]
 ```
 
 分层职责固定，改需求时知道该动哪一层：
