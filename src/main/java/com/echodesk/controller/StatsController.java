@@ -20,6 +20,10 @@ public class StatsController {
         this.statsService = statsService;
     }
 
+    /**
+     * 获取统计概览。
+     */
+   
     @GetMapping("/overview")
     public ApiResponse<StatsOverview> overview(
             @RequestParam(defaultValue = "7d") String range) {

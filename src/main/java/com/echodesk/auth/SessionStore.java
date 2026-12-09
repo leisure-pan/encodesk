@@ -29,20 +29,27 @@ public class SessionStore {
         return token;
     }
 
-    // 解析会话令牌，返回会话对象
-    public Optional<Session> resolve(String token) {
+    /**
+     * 解析并顺延有效期（滑动过期）：每次携带有效令牌的请求，都把过期时间推到 now + ttl。
+     *
+     * 用 compute 而不是「先 get 再 put」：同一令牌的并发请求会在同一个哈希桶上串行，
+     * 最终生效的是最后一次写入。若用 get-then-put，较慢的线程可能拿着旧快照覆盖，
+     * 把刚续上的过期时间又倒退回更早的时刻。
+     *
+     * 返回空表示令牌不存在或已过期，compute 返回 null 时会顺带删除该条目。
+     */
+    public Optional<Session> resolveAndRenew(String token, Duration ttl) {
         if (token == null || token.isBlank()) {
             return Optional.empty();
         }
-        Session session = sessions.get(token);
-        if (session == null) {
-            return Optional.empty();
-        }
-        if (session.expiresAt().isBefore(Instant.now())) {
-            sessions.remove(token);
-            return Optional.empty();
-        }
-        return Optional.of(session);
+        Instant now = Instant.now();
+        Session renewed = sessions.compute(token, (key, current) -> {
+            if (current == null || current.expiresAt().isBefore(now)) {
+                return null;
+            }
+            return new Session(current.user(), now.plus(ttl));
+        });
+        return Optional.ofNullable(renewed);
     }
 
     // 无效会话，删除会话令牌

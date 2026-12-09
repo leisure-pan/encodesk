@@ -22,7 +22,9 @@ public class MetaController {
 
     public record DictItem(String value, String label) {
     }
-
+    /**
+     * 获取所有枚举字典。
+     */
     @GetMapping("/dictionaries")
     public ApiResponse<Map<String, Object>> dictionaries() {
         Map<String, Object> data = new LinkedHashMap<>();

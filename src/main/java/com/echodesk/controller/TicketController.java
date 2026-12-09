@@ -39,7 +39,9 @@ public class TicketController {
     /** 201 表示新建，200 表示同 request_id 的重复提交，前端据此提示不同文案。 */
     @PostMapping
     public ResponseEntity<ApiResponse<SubmitResult>> submit(@RequestBody(required = false) SubmitRequest request) {
+      //    
         SubmitResult result = ticketService.submit(CurrentUserHolder.require(), request);
+        // 重复提交返回 200，新建返回 201
         HttpStatus status = result.deduplicated() ? HttpStatus.OK : HttpStatus.CREATED;
         String message = result.deduplicated() ? "deduplicated" : "created";
         return ResponseEntity.status(status).body(ApiResponse.ok(message, result));
