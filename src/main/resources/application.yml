@@ -46,13 +46,15 @@ echodesk:
   rate-limit:
     submit-per-minute: 10
   classifier:
-    # auto = 配置了 LLM_API_KEY 就走混合模式，否则纯规则；也可强制 rule / hybrid
+    # auto = 配置了 DEEPSEEK_API_KEY 就走混合模式，否则纯规则；也可强制 rule / hybrid
     mode: ${LLM_MODE:auto}
     llm:
       base-url: https://api.deepseek.com/v1
-      api-key: ${DEEPSEEK_API_KEY}
+      # 冒号后留空：变量不存在时按空字符串处理，走纯规则而不是启动失败
+      api-key: ${DEEPSEEK_API_KEY:}
       model: deepseek-chat
-      timeout-ms: 3000
+      # 超时即静默降级到规则分类。DeepSeek 正常 1~2 秒，高峰期留足余量
+      timeout-ms: 8000
 
 logging:
   level:

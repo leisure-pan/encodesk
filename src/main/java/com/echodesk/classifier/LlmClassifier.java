@@ -20,7 +20,11 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * 大模型分类器（OpenAI 兼容协议）。
+ * 大模型分类器（OpenAI 兼容协议，当前接 DeepSeek）。
+ *
+ * 协议细节全部由配置决定（base-url / model / api-key），代码里不写死任何服务商；
+ * 换模型只改 application.yml。注意 deepseek-reasoner 不支持 response_format 与
+ * temperature，换它需要去掉下面对应的两个字段。
  *
  * 三条硬约束：
  * 1. 没有 API Key 时不构造任何请求，直接判定为不可用；

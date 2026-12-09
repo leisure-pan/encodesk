@@ -41,7 +41,7 @@ public class StatsService {
                 yield now.minus(7, ChronoUnit.DAYS);
             }
         };
-
+        // 统计工单总数
         long total = tickets.countCreatedSince(from);
 
         // 先铺满所有枚举，保证前端拿到的键集合稳定，缺数据时是 0 而不是 undefined

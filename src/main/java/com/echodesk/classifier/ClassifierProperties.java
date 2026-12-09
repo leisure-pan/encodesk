@@ -4,7 +4,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
  * 分类器配置。
- * mode=auto：配了 LLM_API_KEY 就启用大模型兜底，没配就纯规则，功能不受影响。
+ * mode=auto：配了 DEEPSEEK_API_KEY 就启用大模型兜底，没配就纯规则，功能不受影响。
+ * 默认值与 application.yml 保持一致（DeepSeek），避免 yml 缺失时打向别的服务商。
  */
 @ConfigurationProperties(prefix = "echodesk.classifier")
 public class ClassifierProperties {
@@ -26,10 +27,10 @@ public class ClassifierProperties {
 
     public static class Llm {
 
-        private String baseUrl = "https://api.openai.com/v1";
+        private String baseUrl = "https://api.deepseek.com/v1";
         private String apiKey = "";
-        private String model = "gpt-4o-mini";
-        private int timeoutMs = 3000;
+        private String model = "deepseek-chat";
+        private int timeoutMs = 8000;
 
         public String getBaseUrl() {
             return baseUrl;

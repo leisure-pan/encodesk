@@ -103,6 +103,7 @@ public class TicketService {
         if (request == null) {
             throw new ApiException(ErrorCode.INVALID_PARAM, "请求体不能为空");
         }
+        // trim 是为了防止空格导致的错误
         String requestId = request.requestId() == null ? "" : request.requestId().trim();
         if (!REQUEST_ID_PATTERN.matcher(requestId).matches()) {
             throw new ApiException(ErrorCode.INVALID_REQUEST_ID,
@@ -125,6 +126,7 @@ public class TicketService {
                     "反馈内容超过 " + MAX_CONTENT_LENGTH + " 字，请精简后提交",
                     Map.of("field", "content", "max_length", MAX_CONTENT_LENGTH));
         }
+        // 60s提交10次，超过10次则拒绝
         if (!rateLimiter.tryAcquire(me.userId())) {
             throw new ApiException(ErrorCode.RATE_LIMITED, "提交过于频繁，请稍后再试",
                     Map.of("limit_per_minute", rateLimiter.limitPerMinute()));
@@ -217,6 +219,7 @@ public class TicketService {
         condition.setOrderBy(resolveSort(query.sort()));
         condition.setOffset((page - 1) * pageSize);
         condition.setSize(pageSize);
+        // 应用认领人筛选
         applyAssignee(condition, query.assignee());
 
         long total = tickets.count(condition);
@@ -709,7 +712,7 @@ public class TicketService {
         event.setCreatedAt(at);
         return event;
     }
-
+    /** 规范化内容，去空格，合并多个空格 */
     private String normalize(String content) {
         return content.trim().replaceAll("\\s+", " ");
     }
@@ -769,7 +772,8 @@ public class TicketService {
                     Map.of("field", field));
         }
     }
-
+    // 映射状态码或分类码
+   
     private List<String> mapCodes(List<String> raw, Function<String, Object> parser, String field) {
         if (raw == null || raw.isEmpty()) {
             return List.of();

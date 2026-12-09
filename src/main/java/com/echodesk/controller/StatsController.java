@@ -21,7 +21,9 @@ public class StatsController {
     }
 
     /**
-     * 获取统计概览。
+     * 获取统计概览。（仅对代理角色可见）
+     * @param range 时间范围，7d表示7天，默认7天
+     * @return 统计概览
      */
    
     @GetMapping("/overview")

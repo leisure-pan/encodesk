@@ -120,7 +120,7 @@ java -jar target/echodesk.jar
 判定顺序固定为 **规则优先 → 模型兜底 → 待确认**：
 
 1. `RuleClassifier` 用四组关键词投票，命中数与领先幅度都够才给结论；只命中一个弱词、或多类打平，都不硬判。
-2. 规则拿不准时，如果配置了大模型 Key，才调用一次（`LlmClassifier`，OpenAI 兼容协议，3 秒超时）。
+2. 规则拿不准时，如果配置了大模型 Key，才调用一次（`LlmClassifier`，OpenAI 兼容协议，当前接 DeepSeek，8 秒超时）。
 3. 模型不可用、超时、返回非法 JSON，一律退回上一步的结论：落 `to_be_confirmed`，标记 `needs_review=true`。
 
 关键约束：
@@ -128,16 +128,24 @@ java -jar target/echodesk.jar
 - **没有 Key 时不会构造任何请求**，`healthz` 的 `classifier` 字段显示 `rule`，功能完全可用。
 - **分类失败不产生错误码**，提交依然返回 201，记录被置为待确认，由人工在后台修正。
 - **evidence 只能摘自原文**：模型返回的片段若在原文里找不到，直接丢弃，不允许"生成证据"。
-- 分类在数据库事务之外完成，模型最慢 3 秒也不会占着连接和行锁。
+- 分类在数据库事务之外完成，模型最慢 8 秒也不会占着连接和行锁。
 
 启用模型（可选）：
 
 ```bash
-LLM_MODE=hybrid \
-LLM_BASE_URL=https://api.openai.com/v1 \
-LLM_API_KEY=your-key \
-LLM_MODEL=gpt-4o-mini \
+# 只需要这一个变量；mode 默认 auto，检测到 Key 就自动启用模型兜底
+export DEEPSEEK_API_KEY=sk-xxxxxxxx      # PowerShell: $env:DEEPSEEK_API_KEY="sk-xxxxxxxx"
 java -jar target/echodesk.jar
+```
+
+地址与模型名写在 `application.yml` 的 `echodesk.classifier.llm` 下，要换服务商或模型只改那三行，代码不用动：
+
+```yaml
+echodesk:
+  classifier:
+    llm:
+      base-url: https://api.deepseek.com/v1
+      model: deepseek-chat        # deepseek-reasoner 不支持 response_format / temperature
 ```
 
 ---

@@ -66,7 +66,7 @@ public class TicketController {
         return ApiResponse.ok(ticketService.list(CurrentUserHolder.require(), query));
     }
 
-    /** 转单选择器已下线：转单改为「放回未认领」，不再需要选人名单。 */
+    /** 放回未认领，不再需要选人名单。 */
     @GetMapping("/{ticketId}")
     public ApiResponse<TicketView> detail(@PathVariable long ticketId) {
         return ApiResponse.ok(ticketService.detail(CurrentUserHolder.require(), ticketId));

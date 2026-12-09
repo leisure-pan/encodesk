@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
  * 为什么规则优先而不是模型优先：
  * - 规则零延迟、零成本、结果稳定，重复提交同一句话不会得到不同分类；
  * - 模型只在"规则冲突或信息不足"时介入，调用量很小，去掉 Key 也不影响主链路；
- * - 员工提交后要立刻看到分类结果，等 3 秒模型响应比"待确认"更糟。
+ * - 员工提交后要立刻看到分类结果，为等模型响应多花几秒，比直接标"待确认"更糟。
  */
 @Component
 public class HybridClassifier {

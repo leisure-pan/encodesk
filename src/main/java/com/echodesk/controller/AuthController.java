@@ -68,6 +68,7 @@ public class AuthController {
     /** 退出登录幂等：会话不存在也返回 200，前端无需判断。 */
     @PostMapping("/logout")
     public ResponseEntity<ApiResponse<Void>> logout(HttpServletRequest request) {
+        // 从请求中获取token
         Object token = request.getAttribute(AuthInterceptor.TOKEN_ATTRIBUTE);
         if (token != null) {
             authService.logout(token.toString());

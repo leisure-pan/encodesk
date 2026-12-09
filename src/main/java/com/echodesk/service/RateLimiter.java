@@ -21,10 +21,13 @@ public class RateLimiter {
     public RateLimiter(@Value("${echodesk.rate-limit.submit-per-minute:10}") int limitPerMinute) {
         this.limitPerMinute = Math.max(1, limitPerMinute);
     }
-
+    // key是用户id
     public boolean tryAcquire(String key) {
+       
         long now = System.currentTimeMillis();
+
         long windowStart = now - 60_000L;
+        // 从窗口中移除过期的时间戳
         Deque<Long> timestamps = windows.computeIfAbsent(key, k -> new ArrayDeque<>());
         synchronized (timestamps) {
             while (!timestamps.isEmpty() && timestamps.peekFirst() < windowStart) {
@@ -35,6 +38,7 @@ public class RateLimiter {
             }
             timestamps.addLast(now);
         }
+        // 清理过期的窗口
         if (windows.size() > 5_000) {
             windows.entrySet().removeIf(entry -> {
                 Deque<Long> queue = entry.getValue();
