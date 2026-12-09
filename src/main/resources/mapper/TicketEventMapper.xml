@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.echodesk.mapper.TicketEventMapper">
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+        INSERT INTO ticket_events (ticket_id, event_type, from_value, to_value,
+                                   operator_id, note, visibility, created_at)
+        VALUES (#{ticketId}, #{eventType}, #{fromValue}, #{toValue},
+                #{operatorId}, #{note}, #{visibility}, #{createdAt})
+    </insert>
+
+    <!-- includeInternal=false 时在 SQL 层就把内部记录排除，不靠上层裁剪字段 -->
+    <sql id="visibilityCondition">
+        <if test="!includeInternal">
+            AND visibility = 'public'
+        </if>
+    </sql>
+
+    <select id="findByTicketId" resultType="com.echodesk.entity.TicketEventEntity">
+        SELECT id, ticket_id, event_type, from_value, to_value,
+               operator_id, note, visibility, created_at
+          FROM ticket_events
+         WHERE ticket_id = #{ticketId}
+        <include refid="visibilityCondition"/>
+         ORDER BY created_at ASC, id ASC
+         LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countByTicketId" resultType="long">
+        SELECT COUNT(*)
+          FROM ticket_events
+         WHERE ticket_id = #{ticketId}
+        <include refid="visibilityCondition"/>
+    </select>
+
+    <select id="findAllByTicketId" resultType="com.echodesk.entity.TicketEventEntity">
+        SELECT id, ticket_id, event_type, from_value, to_value,
+               operator_id, note, visibility, created_at
+          FROM ticket_events
+         WHERE ticket_id = #{ticketId}
+        <include refid="visibilityCondition"/>
+         ORDER BY created_at ASC, id ASC
+    </select>
+
+</mapper>

@@ -1,0 +1,61 @@
+server:
+  port: 8000
+  shutdown: graceful
+  compression:
+    enabled: true
+    mime-types: application/json,text/html,text/css,application/javascript
+
+spring:
+  application:
+    name: echodesk
+
+  datasource:
+    url: jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/${DB_NAME:employee_question}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      pool-name: echodesk-pool
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 10000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+    default-property-inclusion: always
+
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          max-age: 0
+
+# MyBatis：接口在 com.echodesk.mapper，SQL 全部放在 resources/mapper/*.xml
+mybatis:
+  mapper-locations: classpath:mapper/*.xml
+  type-aliases-package: com.echodesk.entity
+  configuration:
+    map-underscore-to-camel-case: true
+    jdbc-type-for-null: 'NULL'
+
+echodesk:
+  demo-mode: true              # 演示模式：开放 /auth/demo-accounts，正式环境请置为 false
+  session-ttl-hours: 12
+  rate-limit:
+    submit-per-minute: 10
+  classifier:
+    # auto = 配置了 LLM_API_KEY 就走混合模式，否则纯规则；也可强制 rule / hybrid
+    mode: ${LLM_MODE:auto}
+    llm:
+      base-url: https://api.deepseek.com/v1
+      api-key: ${DEEPSEEK_API_KEY:}
+      model: deepseek-chat
+      timeout-ms: 3000
+
+logging:
+  level:
+    root: INFO
+    com.echodesk: INFO
+    com.echodesk.mapper: INFO

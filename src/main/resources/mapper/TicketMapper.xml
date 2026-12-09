@@ -1,0 +1,208 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.echodesk.mapper.TicketMapper">
+
+    <!-- 列表分页与筛选条件较大，放在 XML 里维护；条件只此一份，list 与 count 共用 -->
+    <sql id="ticketColumns">
+        t.id, t.request_id, t.content, t.content_normalized, t.submitter_id,
+        t.category, t.category_source, t.category_confidence, t.category_evidence,
+        t.needs_review, t.status, t.assignee_id, t.`source`, t.version,
+        t.created_at, t.updated_at, t.claimed_at, t.completed_at
+    </sql>
+
+    <sql id="queryConditions">
+        <where>
+            <!--
+              可见范围全部落在 SQL 里，不靠内存过滤：
+              员工 = 自己提交的（含已取消，自己撤销的要能看到）；
+              技术支持 scope=mine = 池子里待认领的 + 自己名下的；
+              技术支持 scope=all = 全部，但已取消的不再占用视线。
+            -->
+            <if test="!q.scopeAll and !q.agentView">
+                AND t.submitter_id = #{q.viewerId}
+            </if>
+            <if test="!q.scopeAll and q.agentView">
+                AND (t.assignee_id = #{q.viewerId}
+                     OR (t.assignee_id IS NULL AND t.status = 'pending'))
+            </if>
+            <if test="q.scopeAll">
+                AND t.status &lt;&gt; 'cancelled'
+            </if>
+            <if test="q.statuses != null and q.statuses.size() > 0">
+                AND t.status IN
+                <foreach collection="q.statuses" item="item" open="(" separator="," close=")">#{item}</foreach>
+            </if>
+            <if test="q.categories != null and q.categories.size() > 0">
+                AND t.category IN
+                <foreach collection="q.categories" item="item" open="(" separator="," close=")">#{item}</foreach>
+            </if>
+            <if test="q.assigneeMode == 'me'">
+                AND t.assignee_id = #{q.viewerId}
+            </if>
+            <if test="q.assigneeMode == 'unassigned'">
+                AND t.assignee_id IS NULL
+            </if>
+            <if test="q.assigneeMode == 'user'">
+                AND t.assignee_id = #{q.assigneeValue}
+            </if>
+            <if test="q.needsReview != null">
+                AND t.needs_review = #{q.needsReview}
+            </if>
+            <if test="q.keyword != null and q.keyword != ''">
+                AND LOWER(t.content) LIKE CONCAT('%', #{q.keyword}, '%')
+            </if>
+            <if test="q.from != null">
+                AND t.created_at &gt;= #{q.from}
+            </if>
+            <if test="q.to != null">
+                AND t.created_at &lt; #{q.to}
+            </if>
+        </where>
+    </sql>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+        INSERT INTO tickets (request_id, content, content_normalized, submitter_id,
+                             category, category_source, category_confidence, category_evidence,
+                             needs_review, status, assignee_id, `source`, version,
+                             created_at, updated_at, claimed_at, completed_at)
+        VALUES (#{requestId}, #{content}, #{contentNormalized}, #{submitterId},
+                #{category}, #{categorySource}, #{categoryConfidence}, #{categoryEvidence},
+                #{needsReview}, #{status}, #{assigneeId}, #{source}, #{version},
+                #{createdAt}, #{updatedAt}, #{claimedAt}, #{completedAt})
+    </insert>
+
+    <select id="findById" resultType="com.echodesk.entity.TicketEntity">
+        SELECT <include refid="ticketColumns"/>
+          FROM tickets t
+         WHERE t.id = #{id}
+    </select>
+
+    <select id="findByRequestId" resultType="com.echodesk.entity.TicketEntity">
+        SELECT <include refid="ticketColumns"/>
+          FROM tickets t
+         WHERE t.request_id = #{requestId}
+    </select>
+
+    <select id="list" resultType="com.echodesk.entity.TicketEntity">
+        SELECT <include refid="ticketColumns"/>
+          FROM tickets t
+        <include refid="queryConditions"/>
+        <choose>
+            <when test="q.orderBy == 'created_at_asc'">ORDER BY t.created_at ASC, t.id ASC</when>
+            <when test="q.orderBy == 'updated_at_desc'">ORDER BY t.updated_at DESC, t.id DESC</when>
+            <otherwise>ORDER BY t.created_at DESC, t.id DESC</otherwise>
+        </choose>
+        LIMIT #{q.offset}, #{q.size}
+    </select>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*)
+          FROM tickets t
+        <include refid="queryConditions"/>
+    </select>
+
+    <!--
+      认领抢占：把"是否可认领"的判断交给数据库行锁，返回 0 即被抢先。
+      只占处理人，status 保持 pending——认领后是"待处理·已认领"，
+      点"开始处理"才进入处理中，两步分开责任更清楚。
+    -->
+    <update id="claimIfUnassigned">
+        UPDATE tickets
+           SET assignee_id = #{userId},
+               claimed_at  = #{now},
+               updated_at  = #{now},
+               version     = version + 1
+         WHERE id = #{id}
+           AND assignee_id IS NULL
+           AND status = #{pending}
+    </update>
+
+    <!-- 状态流转：version + 处理人双条件，返回 0 即冲突或已不属于自己 -->
+    <update id="updateStatusIfVersion">
+        UPDATE tickets
+           SET status       = #{toStatus},
+               completed_at = #{completedAt},
+               claimed_at   = #{claimedAt},
+               updated_at   = #{now},
+               version      = version + 1
+         WHERE id = #{id}
+           AND version = #{expectedVersion}
+           AND assignee_id = #{operatorId}
+    </update>
+
+    <update id="correctCategory">
+        UPDATE tickets
+           SET category            = #{category},
+               category_source     = #{source},
+               category_confidence = NULL,
+               needs_review        = 0,
+               updated_at          = #{now},
+               version             = version + 1
+         WHERE id = #{id}
+           AND assignee_id = #{operatorId}
+    </update>
+
+    <!--
+      放回未认领：处理人交回池子。
+      清掉处理人、认领时间、完成时间，状态回到待处理，版本 +1；
+      assignee_id 与 version 同时作为条件，避免"读到是我的、写时已被放回"的重复操作。
+    -->
+    <update id="release">
+        UPDATE tickets
+           SET assignee_id  = NULL,
+               status       = 'pending',
+               claimed_at   = NULL,
+               completed_at = NULL,
+               updated_at   = #{now},
+               version      = version + 1
+         WHERE id = #{id}
+           AND assignee_id = #{assigneeId}
+           AND version = #{expectedVersion}
+           AND status &lt;&gt; 'cancelled'
+    </update>
+
+    <!--
+      员工撤销：三重条件缺一不可——本人提交、仍待处理、无人认领。
+      被认领之后再撤销，会让技术人员的处理投入凭空消失，所以直接返回 0 行。
+    -->
+    <update id="cancel">
+        UPDATE tickets
+           SET status     = #{cancelled},
+               updated_at = #{now},
+               version    = version + 1
+         WHERE id = #{id}
+           AND submitter_id = #{submitterId}
+           AND status = #{pending}
+           AND assignee_id IS NULL
+    </update>
+
+    <select id="countByStatus" resultType="com.echodesk.entity.KeyCount">
+        SELECT status AS key_value, COUNT(*) AS total
+          FROM tickets
+         WHERE created_at &gt;= #{from}
+         GROUP BY status
+    </select>
+
+    <select id="countByCategory" resultType="com.echodesk.entity.KeyCount">
+        SELECT category AS key_value, COUNT(*) AS total
+          FROM tickets
+         WHERE created_at &gt;= #{from}
+         GROUP BY category
+    </select>
+
+    <select id="countCreatedSince" resultType="long">
+        SELECT COUNT(*) FROM tickets WHERE created_at &gt;= #{from}
+    </select>
+
+    <select id="countNeedsReview" resultType="long">
+        SELECT COUNT(*) FROM tickets WHERE created_at &gt;= #{from} AND needs_review = 1
+    </select>
+
+    <select id="findTimestamps" resultType="com.echodesk.entity.TicketTimestamps">
+        SELECT created_at, claimed_at, completed_at
+          FROM tickets
+         WHERE created_at &gt;= #{from}
+    </select>
+
+</mapper>

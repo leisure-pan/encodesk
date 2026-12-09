@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.echodesk.mapper.UserMapper">
+
+    <select id="findById" resultType="com.echodesk.entity.UserEntity">
+        SELECT user_id, name, dept, role, created_at
+          FROM users
+         WHERE user_id = #{userId}
+    </select>
+
+    <select id="findByRoles" resultType="com.echodesk.entity.UserEntity">
+        SELECT user_id, name, dept, role, created_at
+          FROM users
+         WHERE role IN
+        <foreach collection="roles" item="role" open="(" separator="," close=")">
+            #{role}
+        </foreach>
+         ORDER BY user_id ASC
+    </select>
+
+    <select id="findByIds" resultType="com.echodesk.entity.UserEntity">
+        SELECT user_id, name, dept, role, created_at
+          FROM users
+         WHERE user_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </select>
+
+    <select id="countAll" resultType="long">
+        SELECT COUNT(*) FROM users
+    </select>
+
+</mapper>

@@ -1,0 +1,41 @@
+# Maven 构建产物
+target/
+!.mvn/wrapper/maven-wrapper.jar
+.mvn/timing.properties
+
+# IDE 配置
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.mybatis/
+
+# 编译产物
+*.class
+
+# 打包文件
+*.jar
+*.war
+*.ear
+*.zip
+*.tar.gz
+*.rar
+
+# 日志与运行时数据
+*.log
+logs/
+hs_err_pid*
+replay_pid*
+*.hprof
+
+# 环境变量与密钥
+.env
+.env.*
+*.pem
+*.key
+
+# 操作系统文件
+.DS_Store
+Thumbs.db
+desktop.ini
